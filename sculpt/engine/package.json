@@ -1,0 +1,1 @@
+{"name":"case-sculpt-engine","private":true,"version":"1.0.0","dependencies":{"file-saver":"2.0.5","gl-matrix":"3.4.4","hammerjs":"2.0.8","yagui":"2.0.2"},"devDependencies":{"esbuild":"0.25.12"}}
