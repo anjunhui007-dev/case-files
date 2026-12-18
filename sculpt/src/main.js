@@ -1,0 +1,66 @@
+import {Renderer} from './core/renderer.js';
+import {SculptMesh} from './mesh/mesh.js';
+import {resampleLevel} from './mesh/resample.js';
+import {History} from './mesh/history.js';
+import {BrushEngine} from './brushes/brush.js';
+import {OrbitCamera} from './camera/orbit.js';
+import {PointerInput} from './input/pointers.js';
+import {Metrics} from './performance/metrics.js';
+import {saveLocal,loadLocal,exportProject,exportOBJ,importProject} from './storage/project.js';
+import {$,connectUI,stats} from './ui/controls.js';
+class SculptApp{
+  constructor(mesh){
+    this.canvas=$('canvas');this.renderer=new Renderer(this.canvas);this.mesh=mesh;this.renderer.setMesh(mesh);this.camera=new OrbitCamera();
+    this.history=new History();this.brush=new BrushEngine(this.history);this.metrics=new Metrics();
+    this.settings={mode:'clay',radius:.25,strength:.35,frontOnly:true};this.adaptive=true;this.lastAffected=0;this.frame=0;this.lastUI=0;this.idleTimer=0;this.saveTimer=0;this.revision=0;this.savedRevision=0;this.saveChain=Promise.resolve();this.busy=false;
+    this.input=new PointerInput(this.canvas,this);connectUI(this);new ResizeObserver(()=>{this.prepareCamera();this.request();}).observe(this.canvas);
+    this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.notify('그래픽 메모리 한도에 도달했습니다. 복구를 기다리는 중…',true);});
+    this.canvas.addEventListener('webglcontextrestored',()=>{try{const {color,wire,scale}=this.renderer;this.renderer=new Renderer(this.canvas);Object.assign(this.renderer,{color,wire,scale:Math.min(scale,1)});this.renderer.setMesh(this.mesh);$('error').hidden=true;this.request();}catch(e){this.notify(e.message,true);}});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.savedRevision!==this.revision)this.save();});
+    window.addEventListener('pagehide',()=>{if(this.savedRevision!==this.revision)this.save();});
+    this.prepareCamera();this.request();stats(this);
+  }
+  prepareCamera(){this.camera.update(this.renderer.resize());}
+  request(){if(!this.frame)this.frame=requestAnimationFrame(t=>this.render(t));}
+  render(t){
+    this.frame=0;const start=performance.now();this.prepareCamera();this.input.process();this.renderer.draw(this.camera);
+    this.metrics.frame(start,t,this.renderer,this.adaptive&&this.input.state!=='idle');
+    if(t-this.lastUI>180){stats(this);this.lastUI=t;}
+    clearTimeout(this.idleTimer);this.idleTimer=setTimeout(()=>{this.metrics.samples=0;stats(this);},320);
+  }
+  showCursor(p){const el=$('cursor');if(!p){el.style.display='none';return;}const size=Math.max(5,Math.min(1200,p.r*2));el.style.display='block';el.style.width=el.style.height=size+'px';el.style.left=p.x+'px';el.style.top=p.y+'px';}
+  changed(){this.revision++;stats(this);$('save-status').textContent='변경됨 · 자동 저장 대기';clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.save(),420);}
+  save(manual=false){
+    clearTimeout(this.saveTimer);const rev=this.revision;
+    $('save-status').textContent='기기에 저장 중…';
+    // One serialized write queue; snapshot is captured before storage I/O.
+    const snapshot={level:this.mesh.level,positions:this.mesh.positions.slice()};
+    this.saveChain=this.saveChain.catch(()=>{}).then(()=>saveLocal(snapshot)).then(()=>{
+      this.savedRevision=Math.max(this.savedRevision,rev);$('save-status').textContent=this.savedRevision===this.revision?'기기에 저장됨':'변경됨 · 자동 저장 대기';
+    }).catch(e=>{$('save-status').textContent='저장 실패 · 파일로 내보내기';if(manual)this.notify('기기 저장 공간을 확인하고 프로젝트 파일로 내보내세요.');});
+    return this.saveChain;
+  }
+  replace(mesh){this.mesh=mesh;this.history.clear();this.renderer.setMesh(mesh);this.lastAffected=0;this.showCursor(null);this.changed();this.request();}
+  async changeResolution(level){
+    if(level===this.mesh.level||this.busy)return;
+    this.busy=true;const el=$('resolution');el.disabled=true;$('save-status').textContent='메쉬 해상도 변경 중…';this.input.finish();
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+    try{const p=resampleLevel(this.mesh,level);this.replace(new SculptMesh(level,p));}catch(e){this.notify(e.message);}finally{this.busy=false;el.disabled=false;stats(this);}
+  }
+  reset(){this.input.finish();this.replace(new SculptMesh(this.mesh.level));this.camera.preset('home');this.prepareCamera();}
+  undo(){if(this.input.state==='sculpt')return;if(this.history.undo(this.mesh)){this.changed();this.request();}}
+  redo(){if(this.input.state==='sculpt')return;if(this.history.redo(this.mesh)){this.changed();this.request();}}
+  exportProject(){exportProject(this.mesh);}
+  exportOBJ(){exportOBJ(this.mesh);}
+  async importProject(file){try{const p=await importProject(file);this.input.finish();this.replace(new SculptMesh(p.level,p.positions));}catch(e){this.notify(e.message);}}
+  notify(msg,persist=false){const e=$('error');e.textContent=msg;e.hidden=false;if(!persist)setTimeout(()=>e.hidden=true,4500);}
+}
+async function boot(){
+  let mesh,loaded=false;
+  try{const p=await loadLocal();if(p?.version===1){mesh=new SculptMesh(p.level,p.positions);loaded=true;}}catch(e){console.warn('local project:',e);}
+  try{
+    const app=new SculptApp(mesh||new SculptMesh(5));$('save-status').textContent=loaded?'로컬 작업 복원됨':'로컬 작업 · 미저장';
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(e=>console.warn('offline cache:',e));
+  }catch(e){$('error').textContent=e.message;$('error').hidden=false;console.error(e);}
+}
+boot();

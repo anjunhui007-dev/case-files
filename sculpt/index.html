@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#181b20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Case Sculpt">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<title>Case Sculpt</title>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◒</span><div>CASE <b>SCULPT</b><small>LOCAL 3D STUDIO</small></div></div>
+    <div class="top-actions">
+      <button id="undo" class="icon-button" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled>↶</button>
+      <button id="redo" class="icon-button" title="다시 실행" aria-label="다시 실행" disabled>↷</button>
+      <button id="save" class="subtle">저장</button>
+      <button id="export" class="accent">내보내기</button>
+    </div>
+  </header>
+  <main class="workbench">
+    <aside class="tools" aria-label="조각 도구">
+      <div class="label desktop-only">브러시</div>
+      <button class="tool active" data-mode="clay"><span class="tool-icon">⊕</span><span>돌출</span></button>
+      <button class="tool" data-mode="dig"><span class="tool-icon">⊖</span><span>함몰</span></button>
+      <button class="tool" data-mode="grab"><span class="tool-icon">↔</span><span>당기기</span></button>
+      <button class="tool" data-mode="smooth"><span class="tool-icon">≈</span><span>부드럽게</span></button>
+      <span class="tool-divider"></span>
+      <button class="tool" data-mode="orbit"><span class="tool-icon">⟳</span><span>회전</span></button>
+    </aside>
+    <section class="viewport" aria-label="3D 모델 작업 영역">
+      <canvas id="canvas" aria-label="회전 가능한 실제 3D 조각 모델"></canvas>
+      <div id="cursor" aria-hidden="true"></div>
+      <div class="viewport-top">
+        <div class="surface-label"><span class="status-dot"></span> <span id="surface-text">Sphere</span><span class="small-separator"></span><span id="mode-text">돌출</span></div>
+        <div class="view-actions"><button data-view="front">정면</button><button data-view="left">측면</button><button data-view="back">후면</button><button data-view="top">위</button><button data-view="home" title="카메라 초기화">⌂</button></div>
+      </div>
+      <div id="error" class="error" hidden></div>
+      <div class="viewport-bottom">
+        <span id="help">표면 드래그 · 빈 공간에서 회전 · 두 손가락 확대/이동</span>
+        <span id="save-status" role="status">로컬 저장</span>
+      </div>
+    </section>
+    <aside class="inspector">
+      <section class="panel first">
+        <div class="panel-heading"><h2>브러시</h2><span id="brush-label">돌출</span></div>
+        <label class="range-label" for="radius">크기 <output id="radius-value">0.25</output></label><input id="radius" type="range" min="0.06" max="0.85" step=".01" value=".25">
+        <label class="range-label" for="strength">강도 <output id="strength-value">35%</output></label><input id="strength" type="range" min=".05" max="1" step=".05" value=".35">
+        <label class="switch-row">앞면만 조각<input id="front-only" type="checkbox" checked></label>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><h2>메쉬</h2><span>구체</span></div>
+        <label class="control-label" for="resolution">해상도</label>
+        <select id="resolution"><option value="3">낮음 · 642점</option><option value="4">보통 · 2,562점</option><option value="5" selected>정밀 · 10,242점</option><option value="6">높음 · 40,962점</option></select>
+        <label class="switch-row">와이어프레임<input id="wire" type="checkbox"></label>
+        <div class="colors"><span>재질 색상</span><button class="swatch selected" style="--swatch:#b89c7e" data-color="0.72,0.59,0.48" aria-label="점토"></button><button class="swatch" style="--swatch:#aaa9b8" data-color="0.68,0.67,0.74" aria-label="회색"></button><button class="swatch" style="--swatch:#7fa79e" data-color="0.43,0.66,0.62" aria-label="비취"></button><button class="swatch" style="--swatch:#c18591" data-color="0.76,0.47,0.54" aria-label="장미"></button></div>
+        <button id="reset" class="wide subtle">새 구체</button>
+      </section>
+      <section class="panel metrics">
+        <div class="panel-heading"><h2>성능</h2><span class="local-badge"><i></i> 로컬</span></div>
+        <dl><div><dt>정점</dt><dd id="vertices">—</dd></div><div><dt>삼각형</dt><dd id="triangles">—</dd></div><div><dt>활성 FPS</dt><dd id="fps">—</dd></div><div><dt>CPU 프레임</dt><dd id="cpu">—</dd></div><div><dt>영향 정점/처리</dt><dd id="affected">—</dd></div><div><dt>렌더링 배율</dt><dd id="scale">—</dd></div></dl>
+        <label class="control-label" for="quality">화면 품질</label><select id="quality"><option value="auto" selected>자동 (성능 우선)</option><option value=".75">절전 · 0.75×</option><option value="1">표준 · 1×</option><option value="1.5">고화질 · 1.5×</option></select>
+      </section>
+    </aside>
+  </main>
+</div>
+<dialog id="export-dialog"><div class="dialog-header"><h2>파일</h2><button id="close-export" aria-label="닫기">×</button></div><button id="project-export" class="wide">편집 프로젝트 (.case3d)</button><button id="obj-export" class="wide">실제 3D 메쉬 (.obj)</button><button id="project-import" class="wide">프로젝트 가져오기</button><input id="file-input" type="file" accept=".case3d,.json" hidden><p>파일은 기기에 저장됩니다. 서버로 전송하지 않습니다.</p></dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
