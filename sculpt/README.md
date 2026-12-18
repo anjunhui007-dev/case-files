@@ -1,6 +1,6 @@
 # Case Sculpt
 
-A local-first, dependency-free 3D sculpting prototype for a WebGL 2 browser, designed for touch screens. It is isolated in `/sculpt/`; it does not modify the existing Case Files project.
+A local-first, dependency-free 3D sculpting prototype for WebGL 2, WebGL 1 or CPU rendering, designed for touch screens. It is isolated in `/sculpt/`; it does not modify the existing Case Files project.
 
 ## Start
 
@@ -31,6 +31,8 @@ When the repository is served by GitHub Pages from the root, visit its `/sculpt/
 - `src/storage/`: IndexedDB, offline project backups and OBJ export.
 - `src/performance/`: active FPS/CPU timing, adaptive rendering scale.
 - `src/ui/`: small DOM control bindings.
+
+GPU rendering is preferred. If WebGL is disabled, a CPU-based triangle renderer displays the same genuine indexed mesh, starting at 642 vertices for compatibility; it is slower and less smooth.
 
 No third-party network dependencies, account, analytics, or model uploads. GitHub Pages serves the static application; sculpt data remains in device storage unless the user explicitly exports it. Browser/OS backup settings are independent of the app.
 

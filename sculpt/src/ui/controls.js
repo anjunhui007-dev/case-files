@@ -33,5 +33,5 @@ export function stats(a){
   $('cpu').textContent=a.metrics.samples>0?a.metrics.cpu.toFixed(1)+' ms':'—';
   $('affected').textContent=a.lastAffected.toLocaleString('ko-KR');$('scale').textContent=a.renderer.scale.toFixed(2)+'×';
   $('undo').disabled=!a.history.undoStack.length;$('redo').disabled=!a.history.redoStack.length;
-  $('resolution').value=String(a.mesh.level);$('surface-text').textContent='Sphere';
+  $('resolution').value=String(a.mesh.level);$('surface-text').textContent='Sphere · '+a.renderer.mode;
 }
