@@ -1,5 +1,5 @@
-const CACHE='case-sculpt-shell-v3';
-const FILES=['./','./index.html','./style.css','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./src/main.js?v=3','./src/core/renderer.js?v=3','./src/core/software.js?v=3','./src/mesh/topology.js?v=3','./src/mesh/bvh.js?v=3','./src/mesh/mesh.js?v=3','./src/mesh/history.js?v=3','./src/mesh/resample.js?v=3','./src/brushes/brush.js?v=3','./src/camera/orbit.js?v=3','./src/input/pointers.js?v=3','./src/storage/project.js?v=3','./src/ui/controls.js?v=3','./src/performance/metrics.js?v=3'];
+const CACHE='case-sculpt-shell-v4';
+const FILES=['./','./index.html','./style.css?v=4','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./src/main.js?v=4','./src/core/renderer.js?v=4','./src/core/software.js?v=4','./src/mesh/topology.js?v=4','./src/mesh/primitives.js?v=4','./src/mesh/bvh.js?v=4','./src/mesh/mesh.js?v=4','./src/mesh/history.js?v=4','./src/mesh/resample.js?v=4','./src/brushes/brush.js?v=4','./src/camera/orbit.js?v=4','./src/input/pointers.js?v=4','./src/storage/project.js?v=4','./src/ui/controls.js?v=4','./src/performance/metrics.js?v=4'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('case-sculpt-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

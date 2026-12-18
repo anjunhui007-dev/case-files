@@ -1,10 +1,13 @@
-import {sphere,adjacency} from './topology.js?v=3';
-import {BVH} from './bvh.js?v=3';
+import {adjacency} from './topology.js?v=4';
+import {primitive} from './primitives.js?v=4';
+import {BVH} from './bvh.js?v=4';
 export class SculptMesh {
-  constructor(level=5, positions=null){
-    const topo=sphere(level);this.level=topo.level;this.positions=topo.positions;this.indices=topo.indices;
+  constructor(level=5, positions=null, shape='sphere', mask=null){
+    const topo=primitive(level,shape);this.level=topo.level;this.shape=topo.shape;this.positions=topo.positions;this.indices=topo.indices;
     if(positions){if(positions.length!==this.positions.length)throw Error('잘못된 메쉬 크기');for(const x of positions)if(!Number.isFinite(x)||Math.abs(x)>100)throw Error('잘못된 정점');this.positions.set(positions);}
-    this.count=this.positions.length/3;this.normals=new Float32Array(this.positions.length);this.faceNormals=new Float32Array(this.indices.length);
+    this.count=this.positions.length/3;this.mask=new Float32Array(this.count);this.maskedCount=0;
+    if(mask){if(mask.length!==this.count)throw Error('잘못된 마스크 크기');for(let i=0;i<this.count;i++){const x=mask[i];if(!Number.isFinite(x)||x<0||x>1)throw Error('잘못된 마스크 값');this.mask[i]=x;if(x>0.00001)this.maskedCount++;}}
+    this.maskDirtyLo=0;this.maskDirtyHi=this.count-1;this.normals=new Float32Array(this.positions.length);this.faceNormals=new Float32Array(this.indices.length);
     const a=adjacency(this.indices,this.count);this.offsets=a.offsets;this.faces=a.faces;
     this.faceMark=new Uint32Array(this.indices.length/3);this.vertexMark=new Uint32Array(this.count);this.queryMark=new Uint32Array(this.count);
     this.faceStamp=0;this.queryStamp=0;this.dirtyFaces=[];this.dirtyVertices=[];this.candidates=[];
@@ -12,6 +15,13 @@ export class SculptMesh {
     for(let v=0;v<this.count;v++)this.vertexNormal(v);
     this.bvh=new BVH(this.positions,this.indices);
     this.dirtyLo=0;this.dirtyHi=this.count-1;
+  }
+  setMask(v,value){
+    const old=this.mask[v],next=Math.fround(Math.max(0,Math.min(1,value)));
+    if(next===old)return false;
+    this.mask[v]=next;
+    if(old<=.00001&&next>.00001)this.maskedCount++;else if(old>.00001&&next<=.00001)this.maskedCount--;
+    if(v<this.maskDirtyLo)this.maskDirtyLo=v;if(v>this.maskDirtyHi)this.maskDirtyHi=v;return true;
   }
   faceNormal(f){
     const p=this.positions,i=this.indices,k=f*3,a=i[k]*3,b=i[k+1]*3,c=i[k+2]*3;

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Case Sculpt">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=4">
 <title>Case Sculpt</title>
 </head>
 <body>
@@ -30,6 +30,10 @@
       <button class="tool" data-mode="dig"><span class="tool-icon">⊖</span><span>함몰</span></button>
       <button class="tool" data-mode="grab"><span class="tool-icon">↔</span><span>당기기</span></button>
       <button class="tool" data-mode="smooth"><span class="tool-icon">≈</span><span>부드럽게</span></button>
+      <button class="tool" data-mode="flatten"><span class="tool-icon">▱</span><span>평탄화</span></button>
+      <span class="tool-divider"></span>
+      <button class="tool" data-mode="mask"><span class="tool-icon mask-icon">◐</span><span>마스크</span></button>
+      <button class="tool" data-mode="unmask"><span class="tool-icon mask-icon">◌</span><span>마스크 해제</span></button>
       <span class="tool-divider"></span>
       <button class="tool" data-mode="orbit"><span class="tool-icon">⟳</span><span>회전</span></button>
     </aside>
@@ -37,7 +41,7 @@
       <canvas id="canvas" aria-label="회전 가능한 실제 3D 조각 모델"></canvas>
       <div id="cursor" aria-hidden="true"></div>
       <div class="viewport-top">
-        <div class="surface-label"><span class="status-dot"></span> <span id="surface-text">Sphere</span><span class="small-separator"></span><span id="mode-text">돌출</span></div>
+        <div class="surface-label"><span class="status-dot"></span> <span id="surface-text">Sphere</span><span class="small-separator"></span><span id="mode-text">돌출</span><span id="symmetry-badge" class="symmetry-badge" hidden></span></div>
         <div class="view-actions"><button data-view="front">정면</button><button data-view="left">측면</button><button data-view="back">후면</button><button data-view="top">위</button><button data-view="home" title="카메라 초기화">⌂</button></div>
       </div>
       <div id="error" class="error" hidden></div>
@@ -52,24 +56,32 @@
         <label class="range-label" for="radius">크기 <output id="radius-value">0.25</output></label><input id="radius" type="range" min="0.06" max="0.85" step=".01" value=".25">
         <label class="range-label" for="strength">강도 <output id="strength-value">35%</output></label><input id="strength" type="range" min=".05" max="1" step=".05" value=".35">
         <label class="switch-row">앞면만 조각<input id="front-only" type="checkbox" checked></label>
+        <label class="control-label" for="symmetry">대칭축</label>
+        <select id="symmetry"><option value="none">대칭 끄기</option><option value="x">X · 좌우</option><option value="y">Y · 상하</option><option value="z">Z · 앞뒤</option></select>
+        <div class="mask-options"><div class="panel-heading"><h2>마스크 보호</h2><span id="mask-count">0점</span></div>
+        <p class="mask-help">파란 영역은 조각에서 보호돼요.</p>
+        <label class="switch-row">마스크 색상 표시<input id="mask-visible" type="checkbox" checked></label>
+        <div class="paired"><button id="mask-clear" class="subtle">전체 해제</button><button id="mask-invert" class="subtle">반전</button></div></div>
       </section>
       <section class="panel">
-        <div class="panel-heading"><h2>메쉬</h2><span>구체</span></div>
+        <div class="panel-heading"><h2>메쉬</h2><span id="shape-name">구체</span></div>
         <label class="control-label" for="resolution">해상도</label>
-        <select id="resolution"><option value="3">낮음 · 642점</option><option value="4">보통 · 2,562점</option><option value="5" selected>정밀 · 10,242점</option><option value="6">높음 · 40,962점</option></select>
+        <select id="resolution"><option value="2">최저 · 162점</option><option value="3">낮음 · 642점</option><option value="4">보통 · 2,562점</option><option value="5" selected>정밀 · 10,242점</option><option value="6">높음 · 40,962점</option></select>
         <label class="switch-row">와이어프레임<input id="wire" type="checkbox"></label>
         <div class="colors"><span>재질 색상</span><button class="swatch selected" style="--swatch:#b89c7e" data-color="0.72,0.59,0.48" aria-label="점토"></button><button class="swatch" style="--swatch:#aaa9b8" data-color="0.68,0.67,0.74" aria-label="회색"></button><button class="swatch" style="--swatch:#7fa79e" data-color="0.43,0.66,0.62" aria-label="비취"></button><button class="swatch" style="--swatch:#c18591" data-color="0.76,0.47,0.54" aria-label="장미"></button></div>
-        <button id="reset" class="wide subtle">새 구체</button>
+        <label class="control-label" for="primitive">새 기본 도형</label>
+        <select id="primitive"><option value="sphere">구체</option><option value="cube">큐브</option><option value="cylinder">원통</option><option value="capsule">캡슐</option></select>
+        <button id="reset" class="wide subtle">새 도형 생성</button>
       </section>
       <section class="panel metrics">
         <div class="panel-heading"><h2>성능</h2><span class="local-badge"><i></i> 로컬</span></div>
-        <dl><div><dt>정점</dt><dd id="vertices">—</dd></div><div><dt>삼각형</dt><dd id="triangles">—</dd></div><div><dt>활성 FPS</dt><dd id="fps">—</dd></div><div><dt>CPU 프레임</dt><dd id="cpu">—</dd></div><div><dt>영향 정점/처리</dt><dd id="affected">—</dd></div><div><dt>렌더링 배율</dt><dd id="scale">—</dd></div></dl>
+        <dl><div><dt>정점</dt><dd id="vertices">—</dd></div><div><dt>삼각형</dt><dd id="triangles">—</dd></div><div><dt>최근 활성 FPS</dt><dd id="fps">—</dd></div><div><dt>CPU 프레임</dt><dd id="cpu">—</dd></div><div><dt>영향 정점/처리</dt><dd id="affected">—</dd></div><div><dt>렌더링 배율</dt><dd id="scale">—</dd></div></dl>
         <label class="control-label" for="quality">화면 품질</label><select id="quality"><option value="auto" selected>자동 (성능 우선)</option><option value=".75">절전 · 0.75×</option><option value="1">표준 · 1×</option><option value="1.5">고화질 · 1.5×</option></select>
       </section>
     </aside>
   </main>
 </div>
 <dialog id="export-dialog"><div class="dialog-header"><h2>파일</h2><button id="close-export" aria-label="닫기">×</button></div><button id="project-export" class="wide">편집 프로젝트 (.case3d)</button><button id="obj-export" class="wide">실제 3D 메쉬 (.obj)</button><button id="project-import" class="wide">프로젝트 가져오기</button><input id="file-input" type="file" accept=".case3d,.json" hidden><p>파일은 기기에 저장됩니다. 서버로 전송하지 않습니다.</p></dialog>
-<script type="module" src="./src/main.js?v=3"></script>
+<script type="module" src="./src/main.js?v=4"></script>
 </body>
 </html>
