@@ -1,4 +1,4 @@
-import {SoftwareRenderer} from './software.js';
+import {SoftwareRenderer} from './software.js?v=3';
 const vert=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 position;

@@ -1,5 +1,5 @@
-import {sphere,adjacency} from './topology.js';
-import {BVH} from './bvh.js';
+import {sphere,adjacency} from './topology.js?v=3';
+import {BVH} from './bvh.js?v=3';
 export class SculptMesh {
   constructor(level=5, positions=null){
     const topo=sphere(level);this.level=topo.level;this.positions=topo.positions;this.indices=topo.indices;

@@ -1,13 +1,13 @@
-import {Renderer} from './core/renderer.js';
-import {SculptMesh} from './mesh/mesh.js';
-import {resampleLevel} from './mesh/resample.js';
-import {History} from './mesh/history.js';
-import {BrushEngine} from './brushes/brush.js';
-import {OrbitCamera} from './camera/orbit.js';
-import {PointerInput} from './input/pointers.js';
-import {Metrics} from './performance/metrics.js';
-import {saveLocal,loadLocal,exportProject,exportOBJ,importProject} from './storage/project.js';
-import {$,connectUI,stats} from './ui/controls.js';
+import {Renderer} from './core/renderer.js?v=3';
+import {SculptMesh} from './mesh/mesh.js?v=3';
+import {resampleLevel} from './mesh/resample.js?v=3';
+import {History} from './mesh/history.js?v=3';
+import {BrushEngine} from './brushes/brush.js?v=3';
+import {OrbitCamera} from './camera/orbit.js?v=3';
+import {PointerInput} from './input/pointers.js?v=3';
+import {Metrics} from './performance/metrics.js?v=3';
+import {saveLocal,loadLocal,exportProject,exportOBJ,importProject} from './storage/project.js?v=3';
+import {$,connectUI,stats} from './ui/controls.js?v=3';
 class SculptApp{
   constructor(mesh){
     this.canvas=$('canvas');this.renderer=new Renderer(this.canvas);this.mesh=mesh||(new SculptMesh(this.renderer.mode==='CPU 호환'?3:5));this.renderer.setMesh(this.mesh);this.camera=new OrbitCamera();
@@ -61,7 +61,7 @@ async function boot(){
   try{const p=await loadLocal();if(p?.version===1){mesh=new SculptMesh(p.level,p.positions);loaded=true;}}catch(e){console.warn('local project:',e);}
   try{
     const app=new SculptApp(mesh);$('save-status').textContent=loaded?'로컬 작업 복원됨':'로컬 작업 · 미저장';
-    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(e=>console.warn('offline cache:',e));
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js?v=3',{scope:'./',updateViaCache:'none'}).catch(e=>console.warn('offline cache:',e));
   }catch(e){$('error').textContent=e.message;$('error').hidden=false;console.error(e);}
 }
 boot();

@@ -1,4 +1,4 @@
-import {sphere} from './topology.js';
+import {sphere} from './topology.js?v=3';
 // The icosphere vertex order is nested. Interpolate displacement from the
 // undeformed reference, rather than flattening the spherical midpoints.
 export function resampleLevel(mesh,target){
