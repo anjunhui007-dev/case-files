@@ -1,4 +1,4 @@
-import {primitive} from './primitives.js?v=4';
+import {primitive} from './primitives.js?v=5';
 // The indexed vertex order is nested. Transfer displacement from the base
 // primitive and interpolate mask weights for newly-created midpoint vertices.
 function midpoints(indices,count,apply){

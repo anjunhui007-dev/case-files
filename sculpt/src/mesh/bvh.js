@@ -45,6 +45,10 @@ export class BVH {
       if(node.left>=0)stack.push(node.left,node.right);else for(let j=node.lo;j<node.hi;j++)visit(this.order[j]);
     }
   }
+  planeFaces(axis,visit){
+    const stack=this.stack;stack.length=0;stack.push(0);
+    while(stack.length){const n=this.nodes[stack.pop()];if(n.b[axis]>0||n.b[axis+3]<0)continue;if(n.left>=0)stack.push(n.left,n.right);else for(let j=n.lo;j<n.hi;j++)visit(this.order[j]);}
+  }
   ray(origin,dir,hit){
     let best=Infinity,face=-1,uBest=0,vBest=0;
     const stack=this.stack;stack.length=0;stack.push(0);

@@ -1,3 +1,4 @@
+import {SceneObject} from '../src/scene/scene.js?v=5';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SculptMesh} from '../src/mesh/mesh.js';
@@ -79,8 +80,8 @@ test('software renderer draws actual projected faces and mask colors in compatib
   try{
     const colors=new Set(),ctx={clearRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){colors.add(this.fillStyle);},stroke(){}};
     const canvas={clientWidth:640,clientHeight:480,width:640,height:480,getContext(){return ctx;}},r=new SoftwareRenderer(canvas),c=new OrbitCamera(),m=new SculptMesh(3);
-    r.setMesh(m);c.update(r.resize());r.draw(c);const plain=new Set(colors);assert(plain.size>10);
-    for(let v=0;v<m.count;v++)m.setMask(v,1);colors.clear();r.draw(c);assert([...colors].some(s=>{const [red,green,blue]=s.match(/\d+/g).map(Number);return blue>red&&blue>green;}));
-    r.showMask=false;colors.clear();r.draw(c);assert.deepEqual(colors,plain);
+    const obj=new SceneObject(m);r.setScene([obj]);c.update(r.resize());r.draw(c,obj);const plain=new Set(colors);assert(plain.size>10);
+    for(let v=0;v<m.count;v++)m.setMask(v,1);colors.clear();r.draw(c,obj);assert([...colors].some(s=>{const [red,green,blue]=s.match(/\d+/g).map(Number);return blue>red&&blue>green;}));
+    r.showMask=false;colors.clear();r.draw(c,obj);assert.deepEqual(colors,plain);
   }finally{global.window=oldWindow;}
 });

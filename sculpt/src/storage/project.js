@@ -1,3 +1,5 @@
+import {Scene,SceneObject,MAX_VERTICES,MAX_OBJECTS} from '../scene/scene.js?v=5';
+import {SculptMesh} from '../mesh/mesh.js?v=5';
 const DB='case-sculpt-local-v1',STORE='projects',KEY='current';
 let dbPromise;
 function db(){
@@ -35,3 +37,36 @@ export function exportOBJ(mesh){
   for(let f=0;f<i.length;f+=3){let a=i[f]+1,b=i[f+1]+1,c=i[f+2]+1;lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);}
   download('case-sculpt.obj',lines.join('\n'),'text/plain');
 }
+
+export function snapshotScene(scene){
+  return {version:3,activeId:scene.activeId,savedAt:Date.now(),objects:scene.objects.map(o=>({id:o.id,name:o.name,...o.transform(),shape:o.mesh.shape,level:o.mesh.level,positions:o.mesh.positions.slice(),mask:o.mesh.mask.slice(),...(o.mesh.shape==='joined'?{indices:o.mesh.indices.slice()}:{} )}))};
+}
+export function normalizeScene(p){
+  if(p?.version!==3){const m=normalizeProject(p);return new Scene([new SceneObject(new SculptMesh(m.level,m.positions,m.shape,m.mask))]);}
+  if(!Array.isArray(p.objects)||!p.objects.length||p.objects.length>MAX_OBJECTS)throw Error('잘못된 오브젝트 개수');
+  let count=0;const ids=new Set(),objects=[];
+  for(const o of p.objects){
+    const vec=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&x>=min&&x<=max);
+    if(typeof o.id!=='string'||!o.id||ids.has(o.id)||typeof o.name!=='string'||o.name.length>100||!vec(o.position,-20,20)||!vec(o.rotation,-360,360)||!Number.isFinite(o.scale)||o.scale<.1||o.scale>5)throw Error('잘못된 오브젝트 변형');
+    if(!o.positions||!Number.isInteger(o.positions.length/3)||(count+=o.positions.length/3)>MAX_VERTICES)throw Error('장면 정점 한도 초과');
+    let m;
+    if(o.shape==='joined'){if(!o.indices||!o.mask)throw Error('결합 메쉬 데이터 누락');m=new SculptMesh(null,o.positions,'joined',o.mask,o.indices);}
+    else{const data=normalizeProject({...o,version:2});m=new SculptMesh(data.level,data.positions,data.shape,data.mask);}
+    objects.push(new SceneObject(m,o));ids.add(o.id);
+  }
+  return new Scene(objects,p.activeId);
+}
+export function exportScene(scene){
+  const data=snapshotScene(scene);for(const o of data.objects){o.positions=Array.from(o.positions);o.mask=Array.from(o.mask);if(o.indices)o.indices=Array.from(o.indices);}
+  download('case-sculpt.case3d',JSON.stringify(data),'application/json');
+}
+export async function importScene(file){if(file.size>15*1024*1024)throw Error('프로젝트 파일이 너무 큽니다 (최대 15MB).');return normalizeScene(JSON.parse(await file.text()));}
+export function sceneOBJ(scene){
+  const lines=['# Case Sculpt / local 3D scene'];let offset=1;const v=new Float32Array(3);
+  for(const o of scene.objects){const m=o.mesh,M=o.model;lines.push('o '+o.id.replace(/[^a-zA-Z0-9_-]/g,'_'));
+    for(let i=0;i<m.positions.length;i+=3){o.world(m.positions.subarray(i,i+3),v);lines.push('v '+v.join(' '));}
+    for(let i=0;i<m.normals.length;i+=3){const x=m.normals[i],y=m.normals[i+1],z=m.normals[i+2];v[0]=(M[0]*x+M[4]*y+M[8]*z)/o.scale;v[1]=(M[1]*x+M[5]*y+M[9]*z)/o.scale;v[2]=(M[2]*x+M[6]*y+M[10]*z)/o.scale;lines.push('vn '+v.join(' '));}
+    for(let f=0;f<m.indices.length;f+=3){const a=m.indices[f]+offset,b=m.indices[f+1]+offset,c=m.indices[f+2]+offset;lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);}offset+=m.count;
+  }return lines.join('\n');
+}
+export function exportSceneOBJ(scene){download('case-sculpt.obj',sceneOBJ(scene),'text/plain');}

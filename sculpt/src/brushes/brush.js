@@ -1,4 +1,7 @@
 export function falloff(distance,radius){const t=Math.max(0,1-distance/radius);return t*t*(3-2*t);}
+// A smooth union replaces the cusp of max(a,b) at the mirror seam.
+export function blendAlpha(a,b){const m=Math.max(a,b);if(!m)return .5;const t=Math.min(1,Math.abs(a-b)/(m*.5));return .5+.5*Math.sign(a-b)*t*t*(3-2*t);}
+export function blendWeight(a,b){const t=blendAlpha(a,b);return a*t+b*(1-t);}
 const AXES={x:0,y:1,z:2};
 export class BrushEngine {
   constructor(history){
@@ -32,7 +35,7 @@ export class BrushEngine {
     if(settings.mode==='mask'||settings.mode==='unmask'){
       const sign=settings.mode==='mask'?1:-1;let count=0;
       for(const v of ids){
-        const w=Math.max(this.weights[v],this.mirrors[v]),next=Math.max(0,Math.min(1,mask[v]+sign*w*s*1.8));
+        const w=blendWeight(this.weights[v],this.mirrors[v]),next=Math.max(0,Math.min(1,mask[v]+sign*w*s*1.8));
         if(Math.abs(next-mask[v])<1e-7)continue;this.history.record(mesh,v);if(mesh.setMask(v,next))count++;
       }return count;
     }
@@ -40,15 +43,16 @@ export class BrushEngine {
       if(!this.smoothTargets||this.smoothTargets.length!==p.length)this.smoothTargets=new Float32Array(p.length);
       // Simultaneous targets prevent vertex ordering from affecting the brush.
       for(const v of ids){
-        const k=v*3,px=p[k],py=p[k+1],pz=p[k+2],w=Math.max(this.weights[v],this.mirrors[v])*s*(1-mask[v])*.7;
+        const k=v*3,px=p[k],py=p[k+1],pz=p[k+2],w=blendWeight(this.weights[v],this.mirrors[v])*s*(1-mask[v])*.7;
         if(w<1e-7)continue;let tx=px,ty=py,tz=pz;
         if(settings.mode==='smooth'){
           let x=0,y=0,z=0,c=0;for(let j=mesh.offsets[v];j<mesh.offsets[v+1];j++)for(let a=0;a<3;a++){const u=mesh.indices[mesh.faces[j]*3+a];if(u===v)continue;const q=u*3;x+=p[q];y+=p[q+1];z+=p[q+2];c++;}
           if(!c)continue;tx=px+(x/c-px)*w;ty=py+(y/c-py)*w;tz=pz+(z/c-pz)*w;
         }else{
-          const mirrored=this.mirrors[v]>this.weights[v],hp=mirrored?this.mirrorPoint:h,normal=mirrored?this.mirrorNormal:hit.normal;
-          const d=((px-hp[0])*normal[0]+(py-hp[1])*normal[1]+(pz-hp[2])*normal[2])*w;
-          tx=px-normal[0]*d;ty=py-normal[1]*d;tz=pz-normal[2]*d;
+          const alpha=blendAlpha(this.weights[v],this.mirrors[v]),n=hit.normal,m=this.mirrorNormal,hp=this.mirrorPoint;
+          const d=((px-h[0])*n[0]+(py-h[1])*n[1]+(pz-h[2])*n[2])*w*alpha;
+          const e=((px-hp[0])*m[0]+(py-hp[1])*m[1]+(pz-hp[2])*m[2])*w*(1-alpha);
+          tx=px-n[0]*d-m[0]*e;ty=py-n[1]*d-m[1]*e;tz=pz-n[2]*d-m[2]*e;
         }
         this.smoothTargets[k]=tx;this.smoothTargets[k+1]=ty;this.smoothTargets[k+2]=tz;changed.push(v);
       }
@@ -56,7 +60,7 @@ export class BrushEngine {
     }else{
       const sign=settings.mode==='dig'?-1:1;
       for(const v of ids){
-        const k=v*3,w=Math.max(this.weights[v],this.mirrors[v])*(1-mask[v]),d=sign*s*w*r*.22;
+        const k=v*3,w=blendWeight(this.weights[v],this.mirrors[v])*(1-mask[v]),d=sign*s*w*r*.22;
         if(Math.abs(d)<1e-7)continue;this.history.record(mesh,v);p[k]+=n[k]*d;p[k+1]+=n[k+1]*d;p[k+2]+=n[k+2]*d;changed.push(v);
       }
     }
@@ -65,8 +69,8 @@ export class BrushEngine {
   startGrab(mesh,hit,settings){
     const axis=this.collect(mesh,hit,settings),ids=Uint32Array.from(this.ids.filter(v=>mesh.mask[v]<.999999)),p=mesh.positions,base=new Float32Array(ids.length*3),weights=new Float32Array(ids.length),signed=new Float32Array(ids.length);
     for(let j=0;j<ids.length;j++){
-      const v=ids[j],k=v*3,max=Math.max(this.weights[v],this.mirrors[v]),allow=1-mesh.mask[v];base.set(p.subarray(k,k+3),j*3);
-      weights[j]=max*allow;signed[j]=(this.weights[v]-this.mirrors[v])*allow;this.history.record(mesh,v);
+      const v=ids[j],k=v*3,max=blendWeight(this.weights[v],this.mirrors[v]),allow=1-mesh.mask[v];base.set(p.subarray(k,k+3),j*3);
+      weights[j]=max*allow;signed[j]=max*(2*blendAlpha(this.weights[v],this.mirrors[v])-1)*allow;this.history.record(mesh,v);
     }
     this.grab={ids,base,weights,signed,axis,strength:settings.strength};return ids.length;
   }

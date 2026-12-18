@@ -1,4 +1,4 @@
-import {sphere} from './topology.js?v=4';
+import {sphere} from './topology.js?v=5';
 export const SHAPES=Object.freeze(['sphere','cube','cylinder','capsule']);
 export const SHAPE_NAMES=Object.freeze({sphere:'구체',cube:'큐브',cylinder:'원통',capsule:'캡슐'});
 // The same welded, nested icosphere connectivity works for every sculpt base.

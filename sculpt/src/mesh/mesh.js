@@ -1,11 +1,12 @@
-import {adjacency} from './topology.js?v=4';
-import {primitive} from './primitives.js?v=4';
-import {BVH} from './bvh.js?v=4';
+import {adjacency} from './topology.js?v=5';
+import {primitive} from './primitives.js?v=5';
+import {BVH} from './bvh.js?v=5';
 export class SculptMesh {
-  constructor(level=5, positions=null, shape='sphere', mask=null){
-    const topo=primitive(level,shape);this.level=topo.level;this.shape=topo.shape;this.positions=topo.positions;this.indices=topo.indices;
+  constructor(level=5, positions=null, shape='sphere', mask=null, indices=null){
+    if(indices&&(!positions||positions.length%3||positions.length/3>60000||positions.length<9||indices.length%3||!indices.length||indices.length>360000||Array.from(indices).some(i=>!Number.isInteger(i)||i<0||i>=positions.length/3)))throw Error('잘못된 결합 메쉬');
+    const topo=indices?{level:null,shape:'joined',positions:new Float32Array(positions.length),indices:Uint32Array.from(indices)}:primitive(level,shape);this.level=topo.level;this.shape=topo.shape;this.positions=topo.positions;this.indices=topo.indices;
     if(positions){if(positions.length!==this.positions.length)throw Error('잘못된 메쉬 크기');for(const x of positions)if(!Number.isFinite(x)||Math.abs(x)>100)throw Error('잘못된 정점');this.positions.set(positions);}
-    this.count=this.positions.length/3;this.mask=new Float32Array(this.count);this.maskedCount=0;
+    this.geometryRevision=0;this.count=this.positions.length/3;this.mask=new Float32Array(this.count);this.maskedCount=0;
     if(mask){if(mask.length!==this.count)throw Error('잘못된 마스크 크기');for(let i=0;i<this.count;i++){const x=mask[i];if(!Number.isFinite(x)||x<0||x>1)throw Error('잘못된 마스크 값');this.mask[i]=x;if(x>0.00001)this.maskedCount++;}}
     this.maskDirtyLo=0;this.maskDirtyHi=this.count-1;this.normals=new Float32Array(this.positions.length);this.faceNormals=new Float32Array(this.indices.length);
     const a=adjacency(this.indices,this.count);this.offsets=a.offsets;this.faces=a.faces;
@@ -33,7 +34,7 @@ export class SculptMesh {
     const n=Math.hypot(x,y,z)||1,k=v*3;this.normals[k]=x/n;this.normals[k+1]=y/n;this.normals[k+2]=z/n;
   }
   update(changed){
-    if(!changed.length)return;
+    if(!changed.length)return;this.geometryRevision++;
     const stamp=++this.faceStamp,df=this.dirtyFaces,dv=this.dirtyVertices;df.length=0;dv.length=0;
     for(const v of changed)for(let j=this.offsets[v];j<this.offsets[v+1];j++){const f=this.faces[j];if(this.faceMark[f]!==stamp){this.faceMark[f]=stamp;df.push(f);}}
     for(const f of df){
